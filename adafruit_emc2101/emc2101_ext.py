@@ -90,11 +90,11 @@ class EMC2101_EXT(EMC2101):
     _tcrit_hyst = UnaryStruct(emc2101_regs.TCRIT_HYST, "<B")
     """Device internal critical temperature hysteresis, default 1C"""
 
-    # Limits, Integer Temperature in degrees centigrade:
-    _ext_temp_lo_limit_msb = RWBits(6, emc2101_regs.EXT_TEMP_LO_LIM_MSB, 0)
+    # Limits, Integer Temperature in degrees centigrade (two's complement):
+    _ext_temp_lo_limit_msb = UnaryStruct(emc2101_regs.EXT_TEMP_LO_LIM_MSB, "<b")
     """External temperature low-limit (integer part). If read temperature is
     lower than this, the ALERT actions are taken."""
-    _ext_temp_hi_limit_msb = RWBits(6, emc2101_regs.EXT_TEMP_HI_LIM_MSB, 0)
+    _ext_temp_hi_limit_msb = UnaryStruct(emc2101_regs.EXT_TEMP_HI_LIM_MSB, "<b")
     """External temperature high-limit (integer part). If read temperature is
     higher than this, the ALERT actions are taken."""
 
@@ -303,9 +303,8 @@ class EMC2101_EXT(EMC2101):
         # No ordering restrictions here.
         temp_lsb = self._ext_temp_lo_limit_lsb
         temp_msb = self._ext_temp_lo_limit_msb
-        temp = (temp_msb << 8) | (temp_lsb & 0xE0)
-        temp >>= 5
-        temp *= 0.125
+        # The lsb field is already shifted down to 0-7 eighths of a degree.
+        temp = temp_msb + temp_lsb * 0.125
         if not -64 <= temp <= 127:
             # This should be impossible, if it happens the i2c data is corrupted.
             raise OSError("Connection")
@@ -330,9 +329,8 @@ class EMC2101_EXT(EMC2101):
         # Multiply by 8 to get 3 bits of fraction within the integer.
         temp *= 8.0
         temp = int(temp)
-        # Mask 3 bits & shift to bits 5,6,7 in byte
+        # Mask 3 bits; the register field puts them in bits 5,6,7 of the byte
         temp_lsb = temp & 0x07
-        temp_lsb <<= 5
         # Now drop 3 fraction bits.
         temp_msb = temp >> 3
 
@@ -349,10 +347,8 @@ class EMC2101_EXT(EMC2101):
         # No ordering restrictions here.
         temp_lsb = self._ext_temp_hi_limit_lsb
         temp_msb = self._ext_temp_hi_limit_msb
-        # Mask bottom bits of lsb, or with shifted msb
-        full_tmp = (temp_msb << 8) | (temp_lsb & 0xE0)
-        full_tmp >>= 5
-        full_tmp *= 0.125
+        # The lsb field is already shifted down to 0-7 eighths of a degree.
+        full_tmp = temp_msb + temp_lsb * 0.125
         if not -64 <= full_tmp <= 127:
             # This should be impossible, if it happens the i2c data is corrupted.
             raise OSError("Connection")
@@ -378,9 +374,8 @@ class EMC2101_EXT(EMC2101):
         # Multiply by 8 to get 3 bits of fraction.
         temp *= 8.0
         temp = int(temp)
-        # Mask 3 bits & shift to bits 5,6,7 in byte
+        # Mask 3 bits; the register field puts them in bits 5,6,7 of the byte
         temp_lsb = temp & 0x07
-        temp_lsb <<= 5
         # Now drop 3 fraction bits.
         temp_msb = temp >> 3
         # No ordering restrictions here.
