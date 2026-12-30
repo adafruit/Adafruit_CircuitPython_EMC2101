@@ -201,7 +201,7 @@ class EMC2101:
     def initialize(self) -> None:
         """Reset the controller to an initial default configuration"""
         self._tach_mode_enable = True
-        self._enabled_forced_temp = False
+        self.forced_temp_enabled = False
         self._spin_tach_limit = False
         self._calculate_full_speed()
 
